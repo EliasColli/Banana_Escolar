@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -6,6 +12,7 @@ import { Role } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthUser } from '../decorators/current-user.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { SERVICE_KEY_ALLOWED } from '../decorators/service-key.decorator';
 
 interface AccessTokenPayload {
   sub: number;
@@ -37,6 +44,18 @@ export class JwtAuthGuard implements CanActivate {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest<RequestWithUser>();
+    const rawServiceKey = request.headers['x-service-key'];
+    const serviceKey = Array.isArray(rawServiceKey) ? rawServiceKey[0] : rawServiceKey;
+    const serviceKeyAllowed = this.reflector.getAllAndOverride<boolean>(SERVICE_KEY_ALLOWED, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    // La validación real la hace ServiceKeyGuard; aquí solo se evita exigir JWT.
+    if (serviceKeyAllowed && serviceKey) return true;
+    if (serviceKey && !serviceKeyAllowed) {
+      throw new ForbiddenException('La service key solo permite lecturas GET autorizadas.');
+    }
+
     const rawHeader = request.headers.authorization;
     const header = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
     if (!header?.startsWith('Bearer ')) {

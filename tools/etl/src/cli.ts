@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHmac } from 'node:crypto';
 import { stringify } from 'csv-stringify/sync';
 import mysql from 'mysql2/promise';
 import { extract } from './extract';
@@ -24,6 +24,29 @@ function countByReason(discarded: Array<{ reason: string }>): Record<string, num
     accumulator[row.reason] = (accumulator[row.reason] ?? 0) + 1;
     return accumulator;
   }, {});
+}
+
+async function notifyEtlWebhook(report: unknown): Promise<void> {
+  const url = process.env.N8N_ETL_WEBHOOK_URL;
+  if (!url) return;
+  const body = JSON.stringify(report);
+  const secret = process.env.N8N_WEBHOOK_SECRET;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Banana-Event': 'etl.completed',
+  };
+  if (secret) {
+    headers['X-Banana-Signature'] = `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
+  }
+  try {
+    const response = await fetch(url, { method: 'POST', headers, body });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    console.log('Notificación del ETL enviada a n8n.');
+  } catch (error) {
+    console.warn(
+      `No se pudo notificar el ETL a n8n: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
 async function main(): Promise<void> {
@@ -182,6 +205,7 @@ async function main(): Promise<void> {
       JSON.stringify(report, null, 2),
       'utf8',
     );
+    await notifyEtlWebhook(report);
 
     await connection.query(
       `INSERT INTO etl_runs

@@ -112,6 +112,14 @@ export class PrismaReportRepository implements ReportRepository {
     return report ? toRecord(report) : null;
   }
 
+  async findByFolio(folio: string): Promise<ReportRecord | null> {
+    const report = await this.prisma.report.findUnique({
+      where: { folio: folio.toUpperCase() },
+      select: reportSelect,
+    });
+    return report ? toRecord(report) : null;
+  }
+
   async list(query: ReportListQuery): Promise<{ data: ReportRecord[]; total: number }> {
     const { actor, filters, page, limit } = query;
     const where: Prisma.ReportWhereInput = {};

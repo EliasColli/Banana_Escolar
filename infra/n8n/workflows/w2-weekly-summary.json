@@ -1,0 +1,67 @@
+{
+  "name": "W2 · Resumen semanal",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "weeks", "triggerAtDay": 1, "triggerAtHour": 8, "triggerAtMinute": 0 }]
+        }
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000001",
+      "name": "Lunes 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-220, 0]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BANANA_API_URL }}/analytics/summary",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-Service-Key", "value": "={{ $env.N8N_SERVICE_KEY }}" }]
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000002",
+      "name": "Resumen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BANANA_API_URL }}/analytics/weekly-reports",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-Service-Key", "value": "={{ $env.N8N_SERVICE_KEY }}" }]
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000003",
+      "name": "Serie semanal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "content": "## Configura Email/Telegram\n\nResumen: {{ $('Resumen').item.json }}\n\nNo exportes credenciales al repositorio."
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000004",
+      "name": "Enviar resumen (configurar)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [440, 0]
+    }
+  ],
+  "connections": {
+    "Lunes 08:00": { "main": [[{ "node": "Resumen", "type": "main", "index": 0 }]] },
+    "Resumen": { "main": [[{ "node": "Serie semanal", "type": "main", "index": 0 }]] },
+    "Serie semanal": {
+      "main": [[{ "node": "Enviar resumen (configurar)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

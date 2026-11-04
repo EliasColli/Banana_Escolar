@@ -137,6 +137,32 @@ deja el contador por delante de los folios importados. No se usa `COUNT(*)+1`.
 | checksum | CHAR(64) | SHA-256 del CSV |
 | report_json | JSON | conteos, tiempos, Q1–Q3, entorno |
 
+### `faq_entries` (fase 11)
+
+| Campo | Tipo | Reglas |
+|---|---|---|
+| id | INT PK | |
+| pregunta | VARCHAR(300) | obligatoria |
+| respuesta | TEXT | aprobada por admin |
+| palabras_clave | VARCHAR(300) | nullable, para FULLTEXT |
+| orden | INT | default 0 |
+| activo | BOOLEAN | borrado lógico |
+| creado_en / actualizado_en | DATETIME(3) | auditoría |
+
+`FULLTEXT(pregunta, palabras_clave)` con índice
+`idx_faq_pregunta_palabras`. Solo se responden filas `activo = true`.
+
+### `assistant_queries` (fase 11)
+
+| Campo | Tipo | Reglas |
+|---|---|---|
+| id | INT PK | |
+| usuario_id | INT FK → usuarios | `CASCADE` |
+| texto_pregunta | VARCHAR(300) | **null** en consultas por folio |
+| tipo | ENUM(`faq`,`report_status`,`no_match`) | resultado |
+| faq_id | INT FK → faq_entries | nullable, `SET NULL` |
+| creado_en | DATETIME(3) | retención recomendada 90 días |
+
 ## 3. Invariantes
 
 1. Todo reporte tiene solicitante y categoría existentes (FK).

@@ -1,7 +1,10 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { canAssign } from '../domain/report.rules';
 import { Actor, ReportRecord, ReportRepository } from '../domain/report.types';
 import { REPORT_REPOSITORY } from '../domain/report.repository';
+import { REPORT_EVENTS } from '../../../integrations/webhooks/webhook-events';
+import { toReportEventData } from './report-event.mapper';
 
 export interface AssignTechnicianCommand {
   tecnicoId?: number;
@@ -9,7 +12,10 @@ export interface AssignTechnicianCommand {
 
 @Injectable()
 export class AssignTechnicianUseCase {
-  constructor(@Inject(REPORT_REPOSITORY) private readonly repository: ReportRepository) {}
+  constructor(
+    @Inject(REPORT_REPOSITORY) private readonly repository: ReportRepository,
+    private readonly events: EventEmitter2,
+  ) {}
 
   async execute(actor: Actor, reportId: number, command: AssignTechnicianCommand): Promise<ReportRecord> {
     const allowed = canAssign(actor);
@@ -28,6 +34,8 @@ export class AssignTechnicianUseCase {
       throw new NotFoundException('El técnico indicado no existe o está inactivo.');
     }
 
-    return this.repository.assign(reportId, technician.id);
+    const assigned = await this.repository.assign(reportId, technician.id);
+    this.events.emit(REPORT_EVENTS.ASSIGNED, toReportEventData(assigned));
+    return assigned;
   }
 }

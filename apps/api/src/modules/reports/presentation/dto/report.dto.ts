@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Priority, ReportStatus } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -88,6 +89,14 @@ export class ListReportsQueryDto {
   @IsOptional()
   @IsIn(['me', 'unassigned', 'all'])
   assignment?: 'me' | 'unassigned' | 'all';
+
+  @ApiPropertyOptional({
+    description: 'Atajo para n8n: true equivale a assignment=unassigned.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  unassigned?: boolean;
 }
 
 export class AssignReportDto {

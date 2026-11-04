@@ -170,6 +170,29 @@ Más evidencia en [`docs/evidence/`](docs/evidence/).
 - Dashboard con M1 reportes por semana (12 semanas), M2 días promedio por
   categoría y M3 ubicaciones con más incidencias.
 - App móvil con login, listado por rol, registro, detalle y acciones de técnico.
+- **Asistente FAQ (opcional, fase 11)**: respuestas aprobadas por FULLTEXT y consulta de estado por folio, sin IA obligatoria.
+- **Integración n8n (opcional, fase 10)**: webhooks firmados HMAC y service key de solo lectura para avisos/resúmenes.
+
+## Módulos opcionales (fases 10 y 11)
+
+### n8n
+
+1. En `apps/api/.env` define `N8N_WEBHOOK_URL`, `N8N_WEBHOOK_SECRET` y `N8N_SERVICE_KEY` (este último también en n8n).
+2. Ejecuta `npx n8n`, importa los workflows de `infra/n8n/workflows/` y configura Email/Telegram localmente.
+3. Los eventos `report.created`, `report.assigned`, `report.status_changed` y
+   `report.completed` se envían **después del commit** con firma HMAC y reintentos.
+4. Si n8n está apagado, la API sigue funcionando y solo registra el fallo.
+
+### Asistente FAQ
+
+- `ASSISTANT_AI_ENABLED=false` por defecto: responde solo con FAQ aprobadas
+  (FULLTEXT) y estado por folio.
+- El folio se detecta en el servidor y aplica el mismo RBAC que `/reports/:id`.
+- Si no hay coincidencia devuelve `no_match`, sugiere crear un reporte y registra
+  la pregunta en `assistant_queries` para que el admin la revise.
+- La app Flutter lo abre desde el icono de asistente en la barra superior.
+- El nivel 11b (clasificador IA) queda como puerto `FaqClassifier`; el adaptador
+  por defecto es `none` y no hay claves de IA en web/móvil.
 
 ## Endpoints principales
 
@@ -192,7 +215,14 @@ Más evidencia en [`docs/evidence/`](docs/evidence/).
 | GET | `/v1/analytics/weekly-reports` | ADMIN |
 | GET | `/v1/analytics/resolution-by-category` | ADMIN |
 | GET | `/v1/analytics/top-locations` | ADMIN |
+| GET | `/v1/assistant/faqs` | Autenticado |
+| POST | `/v1/assistant/ask` | Autenticado (20/min por usuario) |
+| GET | `/v1/assistant/unanswered` | ADMIN |
+| POST/PATCH/DELETE | `/v1/assistant/faqs[/:id]` | ADMIN |
 | GET | `/v1/health` | Público limitado |
+
+Los endpoints GET de reportes, categorías y analytics aceptan además
+`X-Service-Key` para n8n, siempre en modo lectura.
 
 La referencia completa está en Swagger (`/docs`).
 
@@ -283,3 +313,6 @@ cd apps/mobile && flutter analyze && flutter test
 - El adaptador S3 queda como punto de extensión; el driver local está implementado.
 - La app móvil cubre el flujo principal; la administración completa vive en web.
 - La base de demostración es sintética y no representa una escuela real.
+- n8n y el asistente FAQ son módulos opcionales (fases 10 y 11); si n8n está apagado la API funciona sin cambios.
+- El rate limit del asistente es en memoria (válido para un proceso); en varias réplicas se sustituye por Redis.
+- El clasificador IA del asistente queda como puerto extensible (`none` por defecto); no se envía información a proveedores externos.

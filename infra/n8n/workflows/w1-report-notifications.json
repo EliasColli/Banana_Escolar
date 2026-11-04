@@ -1,0 +1,73 @@
+{
+  "name": "W1 · Notificaciones de reportes",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "banana-report",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Webhook Banana",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-220, 0],
+      "webhookId": "banana-report"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.N8N_WEBHOOK_SECRET;\nconst payload = $json.body;\nconst raw = JSON.stringify(payload);\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex');\nconst received = ($json.headers || {})['x-banana-signature'];\nif (!received || expected.length !== received.length) {\n  throw new Error('Firma HMAC ausente o inválida');\n}\nconst a = Buffer.from(expected);\nconst b = Buffer.from(received);\nif (!crypto.timingSafeEqual(a, b)) {\n  throw new Error('Firma HMAC inválida');\n}\nreturn [{ json: payload }];"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000002",
+      "name": "Verificar HMAC",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BANANA_API_URL }}/reports/{{ $json.data.reportId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Service-Key",
+              "value": "={{ $env.N8N_SERVICE_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000003",
+      "name": "Consultar reporte",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "content": "## Configura aquí Email o Telegram\n\nEvento: {{ $('Verificar HMAC').item.json.event }}\nFolio: {{ $('Verificar HMAC').item.json.data.folio }}\n\nReemplaza este nodo por Email/Telegram en tu instancia local. No exportes credenciales."
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000004",
+      "name": "Notificar (configurar)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [440, 0]
+    }
+  ],
+  "connections": {
+    "Webhook Banana": {
+      "main": [[{ "node": "Verificar HMAC", "type": "main", "index": 0 }]]
+    },
+    "Verificar HMAC": {
+      "main": [[{ "node": "Consultar reporte", "type": "main", "index": 0 }]]
+    },
+    "Consultar reporte": {
+      "main": [[{ "node": "Notificar (configurar)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

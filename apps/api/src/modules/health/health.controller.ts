@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
+import { ServiceKeyAllowed } from '../../common/decorators/service-key.decorator';
 import { PrismaService } from '../../database/prisma.service';
 
 @ApiTags('health')
@@ -9,6 +10,7 @@ export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Public()
+  @ServiceKeyAllowed()
   @Get()
   @ApiOperation({ summary: 'Estado del servicio y conectividad MySQL' })
   async check() {

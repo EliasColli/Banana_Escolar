@@ -1,0 +1,43 @@
+{
+  "name": "W4 · Resumen del ETL",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "banana-etl", "responseMode": "onReceived", "options": {} },
+      "id": "d4e5f6a7-0004-4000-8000-000000000001",
+      "name": "Webhook ETL",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-220, 0],
+      "webhookId": "banana-etl"
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json.body || $json;\nreturn [{ json: { valid: payload.counts?.valid ?? null, discarded: payload.counts?.discarded ?? null, checksum: payload.source?.checksum ?? null } }];"
+      },
+      "id": "d4e5f6a7-0004-4000-8000-000000000002",
+      "name": "Leer conteos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "content": "## Configura Email/Telegram\n\nETL: {{ $json.valid }} válidos, {{ $json.discarded }} descartados.\nChecksum: {{ $json.checksum }}"
+      },
+      "id": "d4e5f6a7-0004-4000-8000-000000000003",
+      "name": "Notificar ETL (configurar)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [220, 0]
+    }
+  ],
+  "connections": {
+    "Webhook ETL": { "main": [[{ "node": "Leer conteos", "type": "main", "index": 0 }]] },
+    "Leer conteos": {
+      "main": [[{ "node": "Notificar ETL (configurar)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

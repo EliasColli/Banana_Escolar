@@ -41,6 +41,7 @@ model User {
   soluciones    Solution[]
   adjuntos      ReportAttachment[]
   refreshTokens RefreshToken[]
+  consultasAsistente AssistantQuery[]
 
   @@index([rol, activo], map: "idx_usuarios_rol_activo")
   @@map("usuarios")
@@ -143,4 +144,42 @@ model EtlRun {
   createdAt    DateTime  @default(now()) @map("created_at")
 
   @@map("etl_runs")
+}
+
+enum AssistantQueryType {
+  faq
+  report_status
+  no_match
+}
+
+model FaqEntry {
+  id               Int              @id @default(autoincrement())
+  pregunta         String           @db.VarChar(300)
+  respuesta        String           @db.Text
+  palabrasClave    String?          @map("palabras_clave") @db.VarChar(300)
+  orden            Int              @default(0)
+  activo           Boolean          @default(true)
+  creadoEn         DateTime         @default(now()) @map("creado_en") @db.DateTime(3)
+  actualizadoEn    DateTime         @updatedAt @map("actualizado_en") @db.DateTime(3)
+  consultas        AssistantQuery[]
+
+  @@index([activo, orden], map: "idx_faq_activo_orden")
+  @@fulltext([pregunta, palabrasClave], map: "idx_faq_pregunta_palabras")
+  @@map("faq_entries")
+}
+
+model AssistantQuery {
+  id             Int                @id @default(autoincrement())
+  usuarioId      Int                @map("usuario_id")
+  textoPregunta  String?            @map("texto_pregunta") @db.VarChar(300)
+  tipo           AssistantQueryType
+  faqId          Int?               @map("faq_id")
+  creadoEn       DateTime           @default(now()) @map("creado_en") @db.DateTime(3)
+  usuario        User               @relation(fields: [usuarioId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  faq            FaqEntry?          @relation(fields: [faqId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+
+  @@index([usuarioId, creadoEn(sort: Desc)], map: "idx_assistant_usuario_fecha")
+  @@index([tipo, creadoEn(sort: Desc)], map: "idx_assistant_tipo_fecha")
+  @@index([faqId], map: "idx_assistant_faq")
+  @@map("assistant_queries")
 }

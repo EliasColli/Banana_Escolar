@@ -9,6 +9,12 @@ los PDF ni mediciones de PostgreSQL.
 | `historial.jpeg` | Historial general con filtros y paginación |
 | `detalle.jpeg` | Detalle de reporte con acciones de técnico/admin |
 | `dashboard.jpeg` | M1, M2 y M3 desde MySQL |
+| `web-login.png` | Login web a 1440 px |
+| `web-dashboard.png` | Dashboard completo a 1440 px |
+| `web-historial.png` | Historial con filtros y paginación |
+| `web-detalle.png` | Detalle de reporte |
+| `web-usuarios.png` | Administración de usuarios |
+| `mobile-login.png` | App Flutter (historial por rol) |
 
 Pendientes de la demo final:
 

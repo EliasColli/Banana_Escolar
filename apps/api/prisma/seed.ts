@@ -31,6 +31,80 @@ function buildName(index: number): string {
   return `${first} ${last} ${secondLast}`;
 }
 
+const FAQS = [
+  {
+    pregunta: '¿Cómo creo un reporte?',
+    respuesta:
+      'Entra a la sección Nuevo reporte, elige la categoría, describe la falla, indica la ubicación y guarda. Recibirás un folio único para dar seguimiento.',
+    palabrasClave: 'crear reporte registrar incidencia nuevo folio',
+    orden: 1,
+  },
+  {
+    pregunta: '¿Cuánto tarda la atención de un reporte?',
+    respuesta:
+      'El tiempo depende de la prioridad y la carga del técnico. Puedes consultar el estado y el tiempo promedio por categoría en el dashboard. Si es urgente, contacta directamente a la administración.',
+    palabrasClave: 'tiempo demora tardar resolución atención',
+    orden: 2,
+  },
+  {
+    pregunta: '¿Qué significa cada estado del reporte?',
+    respuesta:
+      'Pendiente: aún no inicia la atención. En proceso: ya tiene técnico asignado. Completado: se registró la solución. Solo el técnico asignado o un administrador puede cambiar el estado.',
+    palabrasClave: 'estado pendiente en proceso completado significado',
+    orden: 3,
+  },
+  {
+    pregunta: '¿Cómo adjunto una fotografía?',
+    respuesta:
+      'Abre el detalle de tu reporte y usa la sección Fotografía. Se aceptan JPEG, PNG o WebP de hasta 5 MB y una imagen por reporte en esta versión.',
+    palabrasClave: 'foto fotografía imagen adjuntar subir',
+    orden: 4,
+  },
+  {
+    pregunta: '¿Cómo consulto mis reportes?',
+    respuesta:
+      'En Mis reportes encontrarás tus incidencias con folio, estado, prioridad y fecha. Puedes buscar por folio o descripción y filtrar por estado.',
+    palabrasClave: 'mis reportes historial consultar seguimiento',
+    orden: 5,
+  },
+  {
+    pregunta: '¿Qué significan las prioridades?',
+    respuesta:
+      'Alta: riesgo o afectación importante. Media: falla que debe atenderse pronto. Baja: mantenimiento menor. La prioridad puede ajustarse al evaluar la incidencia.',
+    palabrasClave: 'prioridad alta media baja significado',
+    orden: 6,
+  },
+  {
+    pregunta: '¿Quién atiende mi reporte?',
+    respuesta:
+      'La administración asigna un técnico activo, normalmente el de menor carga. En el detalle del reporte puedes ver el nombre del técnico asignado y la solución cuando esté completado.',
+    palabrasClave: 'quién atiende técnico asignado responsable',
+    orden: 7,
+  },
+  {
+    pregunta: '¿Qué hago ante una emergencia?',
+    respuesta:
+      'Si hay riesgo para personas o instalaciones, contacta de inmediato a la administración o a servicios de emergencia. No esperes a que el reporte se atienda por la aplicación.',
+    palabrasClave: 'emergencia peligro urgencia riesgo',
+    orden: 8,
+  },
+];
+
+async function seedFaqs(): Promise<void> {
+  for (const faq of FAQS) {
+    const existing = await prisma.faqEntry.findFirst({ where: { pregunta: faq.pregunta } });
+    if (existing) {
+      await prisma.faqEntry.update({
+        where: { id: existing.id },
+        data: { ...faq, activo: true },
+      });
+    } else {
+      await prisma.faqEntry.create({ data: faq });
+    }
+  }
+  console.log(`FAQs: ${FAQS.length}`);
+}
+
 async function seedCatalogs(): Promise<Map<string, number>> {
   const map = new Map<string, number>();
   for (const nombre of CATEGORIES) {
@@ -184,6 +258,7 @@ async function main(): Promise<void> {
   console.log('Seed Banana Escolar — datos ficticios');
   const categories = await seedCatalogs();
   const users = await seedUsers();
+  await seedFaqs();
 
   if (process.env.SEED_DEMO_REPORTS === 'true') {
     await seedDemoReports(categories, users);

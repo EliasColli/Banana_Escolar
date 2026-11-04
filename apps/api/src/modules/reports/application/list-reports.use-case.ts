@@ -12,6 +12,7 @@ export interface ListReportsCommand {
   to?: string;
   search?: string;
   assignment?: 'me' | 'unassigned' | 'all';
+  unassigned?: boolean;
 }
 
 @Injectable()
@@ -27,7 +28,7 @@ export class ListReportsUseCase {
       status: command.status,
       priority: command.priority,
       search: command.search,
-      assignment: command.assignment,
+      assignment: command.unassigned ? 'unassigned' : command.assignment,
       from: this.parseDate(command.from, false),
       to: this.parseDate(command.to, true),
     };

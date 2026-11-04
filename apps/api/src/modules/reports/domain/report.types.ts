@@ -85,6 +85,7 @@ export interface ReportPage {
 export interface ReportRepository {
   create(data: CreateReportData): Promise<ReportRecord>;
   findById(id: number): Promise<ReportRecord | null>;
+  findByFolio(folio: string): Promise<ReportRecord | null>;
   list(query: ReportListQuery): Promise<ReportPage>;
   assign(id: number, tecnicoId: number): Promise<ReportRecord>;
   changeStatus(id: number, status: ReportStatus): Promise<ReportRecord>;

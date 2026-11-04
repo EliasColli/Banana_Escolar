@@ -4,6 +4,7 @@ import { Role } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 import { Roles } from '../../../common/decorators/roles.decorator';
+import { ServiceKeyAllowed } from '../../../common/decorators/service-key.decorator';
 import {
   AnalyticsService,
   AnalyticsSummary,
@@ -23,6 +24,7 @@ class TopLocationsQueryDto {
 
 @ApiTags('analytics')
 @ApiBearerAuth()
+@ServiceKeyAllowed()
 @Controller('analytics')
 @Roles(Role.ADMIN)
 export class AnalyticsController {

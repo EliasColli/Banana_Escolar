@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/auth/data/models/user.dart';
+import '../features/assistant/presentation/assistant_page.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/reports/presentation/new_report_page.dart';
 import '../features/reports/presentation/report_providers.dart';
@@ -66,6 +67,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ];
   }
 
+  Future<void> _openAssistant() async {
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const AssistantPage()),
+    );
+    if (result == 'create_report' && widget.user.rol != UserRole.tecnico) {
+      setState(() => _index = 1);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -84,6 +94,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Asistente',
+            onPressed: _openAssistant,
+            icon: const Icon(Icons.support_agent_rounded),
+          ),
           if (_index == 0)
             IconButton(
               tooltip: 'Actualizar',

@@ -154,3 +154,30 @@ reportes, soluciones, adjuntos) y las invariantes se benefician de FKs y
 transacciones. MySQL es la mejor opción para este proyecto; MongoDB sería
 razonable solo si se priorizara un documento único por reporte y sharding desde
 el inicio. No se mezclan motores: MySQL es la única fuente de verdad.
+
+## 9. Módulos opcionales (fases 10 y 11)
+
+### n8n
+
+```mermaid
+flowchart LR
+  API[NestJS API]
+  N8N[n8n]
+  API -->|Webhooks HMAC después del commit| N8N
+  N8N -->|GET + X-Service-Key| API
+```
+
+- n8n no contiene reglas ni accede a MySQL.
+- La API no depende de n8n: URL vacía = sin envíos.
+- `ServiceKeyGuard` solo permite GET; el rol efectivo es ADMIN de solo lectura.
+- Los workflows viven en `infra/n8n/workflows` sin credenciales.
+
+### Asistente FAQ
+
+- `FaqEntry`/`AssistantQuery` con FULLTEXT sobre pregunta + palabras clave.
+- `POST /assistant/ask` detecta folio en servidor y aplica RBAC de reportes.
+- Sin coincidencia: `no_match` + sugerencia de crear reporte; se registra para
+  que el admin agregue FAQ.
+- Nivel 11b opcional mediante `FaqClassifier`; el adaptador por defecto `none`
+  no envía datos a terceros.
+- Rate limit en memoria por usuario (20/min); en múltiples réplicas usar Redis.

@@ -1,0 +1,74 @@
+{
+  "name": "W3 · Alertas de reportes estancados",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "hours", "hoursInterval": 24 }]
+        }
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000001",
+      "name": "Cada 24 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-220, 0]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BANANA_API_URL }}/reports",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "unassigned", "value": "true" },
+            { "name": "status", "value": "pendiente" },
+            { "name": "limit", "value": "50" }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-Service-Key", "value": "={{ $env.N8N_SERVICE_KEY }}" }]
+        },
+        "options": {}
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000002",
+      "name": "Pendientes sin asignar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json;\nconst rows = Array.isArray(body.data) ? body.data : [];\nreturn [{ json: { total: body.meta ? body.meta.total : rows.length, reportes: rows } }];"
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000003",
+      "name": "Preparar alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "content": "## Configura Email/Telegram\n\nPendientes sin asignar: {{ $json.total }}\n\nUmbral sugerido: 24 h sin asignar. Ajusta en n8n."
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000004",
+      "name": "Alertar (configurar)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [440, 0]
+    }
+  ],
+  "connections": {
+    "Cada 24 h": {
+      "main": [[{ "node": "Pendientes sin asignar", "type": "main", "index": 0 }]]
+    },
+    "Pendientes sin asignar": {
+      "main": [[{ "node": "Preparar alerta", "type": "main", "index": 0 }]]
+    },
+    "Preparar alerta": {
+      "main": [[{ "node": "Alertar (configurar)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

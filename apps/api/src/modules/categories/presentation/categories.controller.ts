@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Category, Role } from '@prisma/client';
 import { IsString, MaxLength, MinLength } from 'class-validator';
 import { Roles } from '../../../common/decorators/roles.decorator';
+import { ServiceKeyAllowed } from '../../../common/decorators/service-key.decorator';
 import { CategoriesService } from '../application/categories.service';
 
 class CreateCategoryDto {
@@ -14,6 +15,7 @@ class CreateCategoryDto {
 
 @ApiTags('categories')
 @ApiBearerAuth()
+@ServiceKeyAllowed()
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}

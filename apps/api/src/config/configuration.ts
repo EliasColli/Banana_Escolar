@@ -18,6 +18,18 @@ export interface AppConfiguration {
     secure: boolean;
     sameSite: 'lax' | 'strict' | 'none';
   };
+  webhooks: {
+    url: string;
+    secret: string;
+    serviceKey: string;
+    timeoutMs: number;
+    maxRetries: number;
+  };
+  assistant: {
+    aiEnabled: boolean;
+    matchThreshold: number;
+    rateLimitPerMinute: number;
+  };
 }
 
 const parseBoolean = (value: string | undefined, fallback: boolean): boolean => {
@@ -52,6 +64,18 @@ export default (): AppConfiguration => {
         | 'lax'
         | 'strict'
         | 'none',
+    },
+    webhooks: {
+      url: process.env.N8N_WEBHOOK_URL ?? '',
+      secret: process.env.N8N_WEBHOOK_SECRET ?? '',
+      serviceKey: process.env.N8N_SERVICE_KEY ?? '',
+      timeoutMs: Number(process.env.N8N_WEBHOOK_TIMEOUT_MS ?? 5000),
+      maxRetries: Number(process.env.N8N_WEBHOOK_MAX_RETRIES ?? 3),
+    },
+    assistant: {
+      aiEnabled: parseBoolean(process.env.ASSISTANT_AI_ENABLED, false),
+      matchThreshold: Number(process.env.ASSISTANT_FAQ_MATCH_THRESHOLD ?? 1.0),
+      rateLimitPerMinute: Number(process.env.ASSISTANT_RATE_LIMIT_PER_MINUTE ?? 20),
     },
   };
 };

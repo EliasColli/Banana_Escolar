@@ -159,3 +159,10 @@ pnpm --filter @banana/etl verify   # solo Q1–Q3 y conteos
 
 Antes de ejecutar, `DATABASE_URL` debe apuntar a la base correcta en
 `tools/etl/.env`.
+
+## 8. Notificación opcional a n8n
+
+Si `N8N_ETL_WEBHOOK_URL` está definido, al finalizar el ETL se envía el JSON de
+resultado a n8n con `X-Banana-Event: etl.completed` y firma HMAC si existe
+`N8N_WEBHOOK_SECRET`. Si falla, solo se registra una advertencia: la carga y la
+verificación ya terminaron.

@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
+import { ServiceKeyAllowed } from '../../../common/decorators/service-key.decorator';
 import { AssignTechnicianUseCase } from '../application/assign-technician.use-case';
 import { ChangeStatusUseCase } from '../application/change-status.use-case';
 import { CreateReportUseCase } from '../application/create-report.use-case';
@@ -41,6 +42,7 @@ export class ReportsController {
   ) {}
 
   @Get()
+  @ServiceKeyAllowed()
   @ApiOperation({ summary: 'Listado paginado con filtros y alcance por rol' })
   async findAll(
     @CurrentUser() actor: AuthUser,
@@ -70,6 +72,7 @@ export class ReportsController {
   }
 
   @Get(':id')
+  @ServiceKeyAllowed()
   @ApiOperation({ summary: 'Detalle con RBAC por fila' })
   async findOne(
     @CurrentUser() actor: AuthUser,

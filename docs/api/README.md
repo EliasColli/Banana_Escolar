@@ -230,7 +230,41 @@ y se descarga con autorización. El MVP admite una imagen por reporte.
 Todas las cifras se calculan con SQL/Prisma; la interfaz no contiene números
 codificados.
 
-## 6. Catálogos y usuarios
+## 6. Asistente FAQ (fase 11)
+
+- `GET /assistant/faqs` — FAQ activas ordenadas (botones en Flutter).
+- `POST /assistant/ask` — `{ "message": "..." }` (2–300 caracteres), máximo
+  20 preguntas/minuto por usuario.
+- `GET /assistant/unanswered` — agrupación de `no_match` para el admin.
+- `POST/PATCH/DELETE /assistant/faqs[/:id]` — CRUD y borrado lógico (ADMIN).
+
+Flujo: detecta folio `REP-AAAA-00000` en el servidor → aplica el mismo RBAC que
+`GET /reports/:id`; si no hay folio, busca FAQ con
+`MATCH(pregunta, palabras_clave) AGAINST (...)`; si no supera el umbral, devuelve
+`no_match` y `suggestedAction: "create_report"`. **Nunca redacta respuestas
+libres** ni modifica datos. Para consultas por folio no se guarda el texto en
+`assistant_queries`.
+
+## 7. Integración n8n (fase 10)
+
+La API emite webhooks después del commit:
+
+| Evento | Cuándo |
+|---|---|
+| `report.created` | Tras crear un reporte |
+| `report.assigned` | Tras asignar/reasignar |
+| `report.status_changed` | Tras una transición válida |
+| `report.completed` | Tras guardar la solución |
+
+Cabeceras: `X-Banana-Event`, `X-Banana-Delivery` y
+`X-Banana-Signature: sha256=<hmac>` sobre el cuerpo crudo. Reintentos 3 con
+backoff, timeout 5 s; si `N8N_WEBHOOK_URL` está vacío no se envía nada.
+
+n8n puede leer con `X-Service-Key` (solo GET) sobre `/reports`, `/reports/:id`,
+`/categories`, `/analytics/*` y `/health`. El filtro `unassigned=true` en
+`/reports` facilita W3. Una service key en POST/PATCH/DELETE recibe `403`.
+
+## 8. Catálogos y usuarios
 
 - `GET /v1/categories` — cualquier autenticado.
 - `POST /v1/categories` — admin.
@@ -238,7 +272,7 @@ codificados.
 - `GET /v1/users` — admin.
 - `PATCH /v1/users/:id/active` — admin, cuerpo `{ "activo": false }`.
 
-## 7. Salud
+## 9. Salud
 
 ```http
 GET /v1/health
@@ -254,7 +288,7 @@ GET /v1/health
 }
 ```
 
-## 8. Seguridad operativa
+## 10. Seguridad operativa
 
 - Rate limit global (100/min) y login 10/min por IP.
 - CORS restringido a `PUBLIC_APP_ORIGIN` con credenciales.
