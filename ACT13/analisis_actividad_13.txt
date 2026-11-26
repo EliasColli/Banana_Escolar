@@ -1,0 +1,508 @@
+================================================================================
+AUDITORÍA TÉCNICA EXHAUSTIVA - ACTIVIDAD 13 (DESARROLLO MÓVIL INTEGRAL - IDGS-UTM)
+PROYECTO: Banana Escolar (App Móvil Flutter en Monorepo)
+RUTA AUDITADA: C:\Users\anyba\Documents\Banana_Escolar (App Flutter en apps\mobile)
+PERFIL DE AUDITORÍA: Arquitecto de Software Senior (Dart / Flutter)
+MODO DE EJECUCIÓN: Solo lectura sobre código fuente y configuraciones
+================================================================================
+
+--------------------------------------------------------------------------------
+1. RESUMEN EJECUTIVO
+--------------------------------------------------------------------------------
+El proyecto Banana Escolar es un monorepo que integra un backend NestJS + Prisma
++ MySQL (apps/api), un portal web (apps/web) y una aplicación móvil en Flutter
+(apps/mobile) para reportar y atender incidencias escolares, con soporte de roles
+(ADMIN, TECNICO, USUARIO) y un asistente de preguntas frecuentes (FAQ).
+
+La base móvil en Flutter (`apps/mobile`, Dart SDK ^3.13.4, versión 1.0.0+1) es
+limpia, moderna y bien estructurada: utiliza Riverpod 3 para gestión de estado e
+inyección de dependencias, Dio con interceptor de renovación de JWT, almacenamiento
+seguro con `flutter_secure_storage`, Material 3 personalizado y CI en GitHub Actions.
+
+Sin embargo, frente a los requisitos de la Actividad 13 ("2 puntos obligatorios
+[*1 Arquitectura y *9 Liberaciones] + al menos 3 puntos adicionales"):
+
+  - Puntos que CUMPLEN al 100% (o casi listos):        2  (#1*, #3)
+  - Puntos que CUMPLEN PARCIALMENTE:                   7  (#2, #4, #5, #6, #7, #8, #10)
+  - Puntos que NO CUMPLEN:                             1  (#9* - OBLIGATORIO)
+
+ALERTA CRÍTICA:
+El punto obligatorio #9 (Liberaciones: firma de release, key.properties, keystore
+y generación de APK firmado / App Bundle .aab) actualmente NO CUMPLE. El archivo
+`apps/mobile/android/app/build.gradle.kts` todavía firma `release` con la clave
+`debug` por defecto y solo existe un `app-debug.apk` en `build/app/outputs/`.
+Resolver el punto #9 es la prioridad #1 antes de redactar el manual técnico.
+
+TABLA RESUMEN DE EVALUACIÓN:
++-----+-----------------------------------------------+----------------------+
+| #   | Punto Técnico Evaluado                        | Estado               |
++-----+-----------------------------------------------+----------------------+
+| 1*  | [OBLIGATORIO] Arquitectura de software        | Cumple               |
+| 2   | Almacenamiento, BD y Offline storage          | Cumple parcialmente  |
+| 3   | Consumo de APIs, networking y protocolos      | Cumple               |
+| 4   | Theming, UI, DI, routes, components, repos    | Cumple parcialmente  |
+| 5   | Código seguro, auth, OWASP Mobile Top 10      | Cumple parcialmente  |
+| 6   | Testing (unitarias, widgets, integración)     | Cumple parcialmente  |
+| 7   | Permisos (Manifest, Info.plist, runtime)      | Cumple parcialmente  |
+| 8   | Versiones (pubspec.yaml, Git tags/ramas)      | Cumple parcialmente  |
+| 9*  | [OBLIGATORIO] Liberaciones (firma, APK/AAB)   | No cumple            |
+| 10  | Distribuciones (GitHub, CI/CD, releases)      | Cumple parcialmente  |
++-----+-----------------------------------------------+----------------------+
+
+--------------------------------------------------------------------------------
+2. EVALUACIÓN DETALLADA PUNTO POR PUNTO (1 AL 10)
+--------------------------------------------------------------------------------
+
+================================================================================
+PUNTO 1 [OBLIGATORIO]: ARQUITECTURA DE SOFTWARE
+================================================================================
+Estado: CUMPLE
+
+Evidencia encontrada:
+- Estructura modular orientada a funcionalidades (Feature-First) combinada con
+  separación por capas (`data` / `presentation`) más carpetas transversales
+  (`app/`, `core/`, `shared/`), documentada en `apps/mobile/README.md`:
+    * `apps/mobile/lib/main.dart`: punto de entrada con `ProviderScope` (Riverpod).
+    * `apps/mobile/lib/app/`: `app.dart` (`BananaApp`, `AuthGate`, `_SplashScreen`),
+      `home_shell.dart` (`HomeShell` con tabs dinámicos por rol), `theme.dart`.
+    * `apps/mobile/lib/core/`: `config/app_config.dart`, `errors/api_exception.dart`,
+      `network/api_client.dart`, `storage/token_storage.dart`, `utils/formatters.dart`.
+    * `apps/mobile/lib/shared/presentation/widgets/`: `badges.dart`, `states.dart`.
+    * `apps/mobile/lib/features/auth/`: `data/models/user.dart`,
+      `data/auth_repository.dart`, `presentation/auth_providers.dart`,
+      `presentation/login_page.dart`.
+    * `apps/mobile/lib/features/reports/`: `data/models/report.dart`,
+      `data/models/category.dart`, `data/report_repository.dart`,
+      `presentation/report_providers.dart`, `presentation/reports_page.dart`,
+      `presentation/new_report_page.dart`, `presentation/report_detail_page.dart`.
+    * `apps/mobile/lib/features/assistant/`: `data/models/assistant_models.dart`,
+      `data/services/assistant_api_service.dart`,
+      `data/repositories/assistant_repository.dart`,
+      `presentation/assistant_providers.dart`, `presentation/assistant_page.dart`.
+    * `apps/mobile/lib/features/profile/`: `presentation/profile_page.dart`.
+- Gestión de estado e inyección de dependencias con Riverpod 3
+  (`flutter_riverpod: ^3.4.3` en `apps/mobile/pubspec.yaml`):
+    * `AuthController` (`AsyncNotifier<User?>`) y `authControllerProvider`.
+    * `AssistantChatController` (`AsyncNotifier<List<ChatMessage>>`).
+    * `ReportsPageController` (`Notifier<int>`) y `ReportsStatusController`
+      (`Notifier<ReportStatus?>`).
+    * `reportsProvider` (`FutureProvider<PaginatedReports>`),
+      `reportDetailProvider` (`FutureProvider.family<Report, int>`),
+      `categoriesProvider` y `assistantFaqsProvider`.
+- Flujo arquitectónico claro tipo MVVM Reactivo + Repository Pattern:
+  View (ConsumerWidget / ConsumerStatefulWidget) -> Provider / Controller ->
+  Repository -> (Service) -> Dio -> API REST NestJS.
+
+Qué hace falta (Brechas menores para pulir y documentar al 100%):
+1. Asimetría entre features: `features/assistant/data/` separa correctamente
+   `services/assistant_api_service.dart` y `repositories/assistant_repository.dart`,
+   mientras que `AuthRepository` y `ReportRepository` invocan `Dio` directamente
+   sin capa de servicio ni interfaces abstractas (`abstract interface class`).
+2. En `NewReportPage` y `ReportDetailPage`, las acciones de escritura (`create`,
+   `changeStatus`, `resolve`) llaman directamente a `ref.read(reportRepositoryProvider)`
+   desde la UI en vez de delegarse a un Controller/Notifier.
+3. Documentar explícitamente en el manual técnico el diagrama de capas como
+   "Arquitectura Feature-First con Riverpod + Repository Pattern (MVVM reactivo)"
+   (evitar llamarla Clean Architecture estricta porque no existe capa `domain/`
+   con casos de uso ni entidades desacopladas de los modelos JSON).
+
+================================================================================
+PUNTO 2: ALMACENAMIENTO, BASE DE DATOS Y OFFLINE STORAGE
+================================================================================
+Estado: CUMPLE PARCIALMENTE
+
+Evidencia encontrada:
+- Almacenamiento seguro local de credenciales/sesión:
+    * Paquete `flutter_secure_storage: ^11.2.0` en `apps/mobile/pubspec.yaml`.
+    * Clase `TokenStorage` en `apps/mobile/lib/core/storage/token_storage.dart`
+      que almacena `banana_access_token` y `banana_refresh_token` en Keystore
+      (Android) / Keychain (iOS).
+- Base de datos remota (arquitectura cliente-servidor del monorepo):
+    * La app consume la API REST NestJS (`apps/api`) respaldada por MySQL +
+      Prisma (`docs/database/modelo-datos.md`). La app móvil nunca se conecta
+      directamente a MySQL (documentado en `apps/mobile/README.md` y `ProfilePage`).
+
+Qué hace falta (Brechas):
+1. No existe base de datos local ni estrategia de caché/offline storage
+   (no se usa SQLite/`sqflite`, Drift, Hive, Isar ni `shared_preferences`).
+2. Sin conexión a internet la app no puede mostrar reportes consultados
+   previamente, ni guardar borradores de reportes para sincronización diferida,
+   ni persistir preferencias locales (filtros, modo visual, perfil cacheado).
+3. Si se elige este punto para el manual, habría que integrar al menos un motor
+   local (ej. `hive_ce`, `sqflite`/`drift` o `shared_preferences` para caché
+   ligera/preferencias) con estrategia de lectura offline-first o fallback.
+
+================================================================================
+PUNTO 3: CONSUMO DE APIS, NETWORKING Y PROTOCOLOS DE RED
+================================================================================
+Estado: CUMPLE
+
+Evidencia encontrada:
+- Cliente HTTP `dio: ^5.11.1` en `apps/mobile/pubspec.yaml`.
+- Configuración centralizada en `apps/mobile/lib/core/network/api_client.dart`:
+    * `dioProvider` con `BaseOptions`: `baseUrl` inyectada desde
+      `AppConfig.apiBaseUrl` (`String.fromEnvironment('API_BASE_URL',
+      defaultValue: 'http://10.0.2.2:3000/v1')`), `connectTimeout: 12s`,
+      `receiveTimeout: 20s` y header `Accept: application/json`.
+- Interceptor personalizado `AuthInterceptor` en `api_client.dart`:
+    * `onRequest`: adjunta `Authorization: Bearer <accessToken>`.
+    * `onError`: intercepta HTTP `401` (excluyendo rutas `/auth/` y evitando
+      reintentos infinitos con `request.extra['retried']`), agrupa peticiones
+      concurrentes con `_refreshing`, renueva tokens contra `POST /auth/refresh`
+      usando una instancia independiente `refreshDio`, persiste el nuevo par de
+      tokens y reintenta la petición fallida.
+- Manejo estandarizado de errores de red y HTTP en
+  `apps/mobile/lib/core/errors/api_exception.dart` (`ApiException.fromDio` y
+  `ApiException.describe` manejando `connectionError`, `connectionTimeout`,
+  `receiveTimeout`, y payloads de error NestJS como `String` o `List`).
+- Consumo completo de endpoints REST/JSON:
+    * Auth (`auth_repository.dart`): `POST /auth/login`, `GET /auth/me`,
+      `POST /auth/refresh`, `POST /auth/logout`.
+    * Reports (`report_repository.dart`): `GET /reports` (con `page`, `limit`,
+      `status`), `GET /reports/:id`, `POST /reports`, `GET /categories`,
+      `PATCH /reports/:id/status`, `POST /reports/:id/solution`.
+    * Assistant (`assistant_api_service.dart`): `GET /assistant/faqs`,
+      `POST /assistant/ask`.
+- Serialización/deserialización JSON tipada con fábricas `fromJson` y enums
+  (`User`, `UserRole`, `Report`, `ReportStatus`, `Priority`, `Attachment`,
+  `Solution`, `PaginatedReports`, `Category`, `Faq`, `AssistantAnswer`).
+
+Qué hace falta (Brechas menores / mejoras opcionales):
+1. La URL por defecto usa HTTP sin cifrar (`http://10.0.2.2:3000/v1`); para
+   entorno productivo debe apuntar a HTTPS (TLS 1.2/1.3).
+2. No incluye interceptor de logging condicionado a `kDebugMode` ni política de
+   reintento con backoff para errores transitorios (5xx/timeout) ni monitoreo de
+   estado de red (`connectivity_plus`).
+3. No implementa carga/descarga multipart de adjuntos fotográficos desde móvil
+   (actualmente `Attachment` solo se parsea y redirige a la versión web).
+
+================================================================================
+PUNTO 4: THEMING, UI WIDGETS, DI, ROUTES, CUSTOM COMPONENTS, SERVICES Y REPOS
+================================================================================
+Estado: CUMPLE PARCIALMENTE (Muy avanzado, fácil de cerrar al 100%)
+
+Evidencia encontrada:
+- Theming (`apps/mobile/lib/app/theme.dart`):
+    * `buildAppTheme()` con Material 3 (`useMaterial3: true`), paleta de marca
+      (`bananaYellow #F0B429`, `ink #0F172A`, `leaf #2B8A3E`), `ColorScheme.fromSeed`,
+      y estilos globales para `AppBarTheme`, `InputDecorationTheme`,
+      `FilledButtonThemeData`, `OutlinedButtonThemeData`, `ChipThemeData` y
+      `SnackBarThemeData`.
+- Dependency Injection (Riverpod):
+    * `ProviderScope` en `main.dart`.
+    * Grafo de dependencias declarativo: `tokenStorageProvider` -> `dioProvider`
+      -> `authRepositoryProvider` / `reportRepositoryProvider` /
+      `assistantRepositoryProvider` -> Controllers y FutureProviders.
+- Custom Components reutilizables:
+    * `apps/mobile/lib/shared/presentation/widgets/badges.dart`: `StatusChip`,
+      `PriorityChip`, `_Pill`.
+    * `apps/mobile/lib/shared/presentation/widgets/states.dart`: `ErrorView`,
+      `EmptyView`, `SectionCard`, `InfoRow`.
+    * `HomeShell` (`lib/app/home_shell.dart`): `NavigationBar` + `IndexedStack`
+      con pestañas adaptativas según rol (`UserRole`).
+    * Formateo localizado en español (`intl: ^0.20.3`) en
+      `lib/core/utils/formatters.dart`.
+- Services y Repositories:
+    * `AssistantApiService`, `AssistantRepository`, `AuthRepository`,
+      `ReportRepository`.
+- Navegación actual:
+    * `AuthGate` (en `app.dart`) conmuta entre `_SplashScreen`, `LoginPage` y
+      `HomeShell`; las pantallas secundarias (`ReportDetailPage`, `AssistantPage`)
+      se abren con `Navigator.of(context).push(MaterialPageRoute(...))`.
+
+Qué hace falta (Brechas):
+1. Routing centralizado/declarativo: No existe tabla de rutas (`routes` /
+   `onGenerateRoute`) ni enrutador moderno (`go_router` o `auto_route`) con
+   guards de autenticación y soporte de deep links.
+2. Tema oscuro (`darkTheme` y `themeMode`) no implementado.
+3. Homologar capa `services/` en `features/auth` y `features/reports` (hoy solo
+   existe en `features/assistant/data/services/assistant_api_service.dart`).
+
+================================================================================
+PUNTO 5: CÓDIGO SEGURO, AUTENTICACIÓN Y MITIGACIÓN OWASP MOBILE TOP 10
+================================================================================
+Estado: CUMPLE PARCIALMENTE
+
+Evidencia encontrada:
+- Autenticación robusta basada en JWT + Refresh Token (`AuthRepository` y
+  `AuthInterceptor`), con limpieza garantizada de sesión en `logout()` (`finally`)
+  y revocación en 401.
+- Almacenamiento cifrado de tokens (`TokenStorage` con `flutter_secure_storage`),
+  mitigando almacenamiento inseguro de credenciales (OWASP M9).
+- Control de acceso por rol (RBAC) en UI (`HomeShell` y `ReportDetailPage._Actions`
+  validan rol y asignación `report.tecnicoId == user.id`).
+- Validación de formularios del lado cliente (`LoginPage`, `NewReportPage`,
+  `_SolutionDialog`, `maxLength: 300` en `AssistantPage`, `maxLength: 2000` en
+  descripción).
+- Manejo de configuración sin secretos embebidos: `AppConfig.apiBaseUrl` por
+  `--dart-define`; `.gitignore` raíz excluye `.env`, `.env.*`, `*.pem`, `*.key`;
+  `apps/mobile/README.md` prohíbe pasar secretos por `--dart-define`.
+
+Qué hace falta (Brechas frente a OWASP Mobile Top 10):
+1. [ALTA - OWASP M5 Insecure Communication] `apps/mobile/android/app/src/main/AndroidManifest.xml`
+   (línea 7) tiene `android:usesCleartextTraffic="true"` en el manifiesto principal
+   (aplica también a RELEASE). Debe moverse únicamente a `src/debug/AndroidManifest.xml`
+   o controlarse con `network_security_config.xml` permitiendo cleartext solo en
+   desarrollo y exigiendo HTTPS en producción.
+2. [ALTA - OWASP M1/M3 Hardcoded Credentials] `apps/mobile/lib/features/auth/presentation/login_page.dart`
+   (líneas 217-229) expone botones de cuentas demo con correos y contraseñas en
+   texto plano (`Admin123!`, `Tecnico123!`, `Usuario123!`) sin restringirlos con
+   `if (kDebugMode)`. En un build de release esas credenciales quedarían visibles.
+3. [ALTA - OWASP M7 Binary Protections / Ofuscación] `android/app/build.gradle.kts`
+   no activa R8/ProGuard (`isMinifyEnabled = true`, `isShrinkResources = true`,
+   `proguard-rules.pro`) ni existe evidencia/comando de ofuscación Dart
+   (`--obfuscate --split-debug-info=build/debug-info`).
+4. [MEDIA - OWASP M9 Data Storage / Backup] `AndroidManifest.xml` no establece
+   `android:allowBackup="false"` para impedir respaldo ADB/nube de datos de la app.
+   Tampoco se especifican opciones explícitas de cifrado en `TokenStorage` si se
+   requiere documentar hardening de Keystore.
+5. [MEDIA - OWASP M8/M5] Sin certificate pinning (opcional si hay servidor HTTPS
+   productivo) ni protección contra screenshots en pantallas sensibles.
+
+================================================================================
+PUNTO 6: TESTING (UNITARIAS, WIDGETS E INTEGRACIÓN)
+================================================================================
+Estado: CUMPLE PARCIALMENTE (Cobertura muy básica)
+
+Evidencia encontrada:
+- Carpeta `apps/mobile/test/` existente con 1 archivo:
+    * `apps/mobile/test/report_model_test.dart`: contiene 2 pruebas unitarias
+      (`Report.fromJson` y `PaginatedReports.fromJson`).
+- Integración en CI (`.github/workflows/flutter-ci.yml`) ejecutando
+  `flutter analyze` y `flutter test`, además de scripts en `package.json` raíz
+  (`pnpm mobile:analyze`, `pnpm mobile:test`).
+- Archivo base `apps/mobile/ios/RunnerTests/RunnerTests.swift` (plantilla vacía).
+
+Qué hace falta (Brechas):
+1. Pruebas unitarias muy limitadas: faltan pruebas para `User.fromJson`/`UserRole`,
+   `Category`, `Faq`/`AssistantAnswer`, `ApiException.fromDio`, `formatters.dart`,
+   `AuthInterceptor`, `TokenStorage`, `AuthRepository`, `ReportRepository`,
+   `AssistantRepository` y Controllers de Riverpod.
+2. Pruebas de widgets (0 existentes): no hay ningún `testWidgets(...)` para
+   validar renderizado, validaciones de `LoginPage`/`NewReportPage`, `StatusChip`,
+   `PriorityChip`, `ErrorView` o `EmptyView`.
+3. Pruebas de integración (0 existentes): no existe la carpeta
+   `apps/mobile/integration_test/` ni el paquete `integration_test` en
+   `dev_dependencies` de `pubspec.yaml`.
+4. No existe dependencia de mocking (ej. `mocktail`) ni generación de reporte de
+   cobertura (`flutter test --coverage`).
+
+================================================================================
+PUNTO 7: PERMISOS
+================================================================================
+Estado: CUMPLE PARCIALMENTE
+
+Evidencia encontrada:
+- Android:
+    * `apps/mobile/android/app/src/main/AndroidManifest.xml`: declara
+      `<uses-permission android:name="android.permission.INTERNET"/>` y bloque
+      `<queries>` para `ACTION_PROCESS_TEXT`.
+    * `src/debug/AndroidManifest.xml` y `src/profile/AndroidManifest.xml`:
+      declaran `INTERNET` para herramientas de depuración/hot reload.
+- iOS:
+    * `apps/mobile/ios/Runner/Info.plist`: configura `NSAppTransportSecurity`
+      con `NSAllowsLocalNetworking = true`.
+
+Qué hace falta (Brechas):
+1. No existe manejo de permisos en tiempo de ejecución (`permission_handler`),
+   ni solicitud de permisos peligrosos (cámara, galería, ubicación, notificaciones)
+   porque la app actualmente no adjunta fotografías ni usa geolocalización.
+2. En `Info.plist` no se declaran cadenas de uso (`NSCameraUsageDescription`,
+   `NSPhotoLibraryUsageDescription`, etc.) — lo cual es coherente con el alcance
+   actual, pero limita la riqueza técnica de este punto frente a otros.
+3. Si se incluyera este punto en el manual, conviene justificar el "principio de
+   mínimo privilegio" (solo `INTERNET`), o bien implementar subida de foto de
+   incidencia con `image_picker` + `permission_handler`.
+
+================================================================================
+PUNTO 8: VERSIONES
+================================================================================
+Estado: CUMPLE PARCIALMENTE
+
+Evidencia encontrada:
+- Versionado SemVer + build number en `apps/mobile/pubspec.yaml`:
+  `version: 1.0.0+1`.
+- Enlace automático hacia nativo:
+    * Android (`apps/mobile/android/app/build.gradle.kts`):
+      `versionCode = flutter.versionCode` y `versionName = flutter.versionName`.
+    * iOS (`apps/mobile/ios/Runner/Info.plist`):
+      `CFBundleShortVersionString = $(FLUTTER_BUILD_NAME)` y
+      `CFBundleVersion = $(FLUTTER_BUILD_NUMBER)`.
+- Historial Git limpio con 5 commits siguiendo Conventional Commits (`feat:`,
+  `fix:`, `chore:`, `docs:`).
+
+Qué hace falta (Brechas):
+1. Sin etiquetas (tags) de Git: `git tag -l` está vacío (falta crear al menos
+   `v1.0.0` o `mobile-v1.0.0` apuntando al commit de liberación).
+2. Sin estrategia de ramificación visible: solo existe la rama `main` (sin
+   `develop`, `release/*` o `feature/*`).
+3. En `apps/mobile/lib/features/profile/presentation/profile_page.dart` (línea 120),
+   la versión está hardcodeada (`InfoRow(label: 'Versión', value: '1.0.0')`) en
+   lugar de leerse dinámicamente con `package_info_plus`.
+4. Falta `CHANGELOG.md` y alinear criterio de versión con `package.json` raíz
+   (que está en `0.1.0`).
+
+================================================================================
+PUNTO 9 [OBLIGATORIO]: LIBERACIONES (FIRMA, APK FIRMADO / APP BUNDLE .AAB)
+================================================================================
+Estado: NO CUMPLE  <-- PRIORIDAD CRÍTICA (OBLIGATORIO)
+
+Evidencia encontrada:
+- `apps/mobile/android/app/build.gradle.kts` (líneas 32-38) conserva la firma de
+  depuración por defecto:
+    buildTypes {
+        release {
+            // TODO: Add your own signing config for the release build.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+- `applicationId = "com.banana.banana_escolar"` ya está personalizado (aunque
+  conserva el comentario `// TODO: Specify your own unique Application ID`).
+- No existe `apps/mobile/android/key.properties`.
+- No existe ningún archivo keystore (`*.jks` / `*.keystore`).
+- En `apps/mobile/build/app/outputs/` solo existe `apk/debug/app-debug.apk` y
+  `flutter-apk/app-debug.apk`; NO existe ningún `app-release.apk` firmado ni
+  ningún `app-release.aab`.
+- Ni `.gitignore` raíz ni `apps/mobile/.gitignore` excluyen explícitamente
+  `key.properties`, `*.jks` ni `*.keystore` (riesgo de subir secretos a Git).
+
+Qué hace falta (Brechas obligatorias para cumplir al 100%):
+1. Generar un keystore de producción con `keytool`:
+   `keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
+2. Crear `apps/mobile/android/key.properties` con `storePassword`, `keyPassword`,
+   `keyAlias` y `storeFile`.
+3. Proteger los secretos agregando `android/key.properties`, `*.jks` y
+   `*.keystore` a `apps/mobile/.gitignore` (o `.gitignore` raíz).
+4. Configurar `signingConfigs` (leyendo `key.properties`) y `buildTypes.release`
+   en `apps/mobile/android/app/build.gradle.kts` (Kotlin DSL), activando
+   `isMinifyEnabled = true`, `isShrinkResources = true` y `proguardFiles`.
+5. Generar los artefactos de liberación firmados:
+   - `flutter build apk --release --obfuscate --split-debug-info=build/debug-info`
+   - `flutter build appbundle --release --obfuscate --split-debug-info=build/debug-info`
+6. Verificar la firma digital del APK/AAB (`apksigner verify --print-certs` o
+   `keytool -printcert -jarfile ...`) para documentar evidencia con capturas.
+
+================================================================================
+PUNTO 10: DISTRIBUCIONES (GITHUB, CI/CD Y DISTRIBUCIÓN)
+================================================================================
+Estado: CUMPLE PARCIALMENTE
+
+Evidencia encontrada:
+- Repositorio remoto en GitHub configurado:
+  `origin https://github.com/EliasColli/Banana_Escolar.git`.
+- Pipeline de Integración Continua (CI) en GitHub Actions ya implementado en
+  `.github/workflows/flutter-ci.yml`:
+    * Se dispara en `push` (`main`, `master`, `develop`) y `pull_request`
+      cuando cambian archivos en `apps/mobile/**`.
+    * Ejecuta `flutter pub get`, `flutter analyze` y `flutter test` en
+      `ubuntu-latest` con `subosito/flutter-action@v2`.
+- Existe también `.github/workflows/js-ci.yml` para el monorepo JS/TS.
+
+Qué hace falta (Brechas):
+1. Rama local `main` está 1 commit adelante de `origin/main` (`58f0f61`); falta
+   ejecutar `git push` para sincronizar el repositorio remoto.
+2. El workflow actual es únicamente CI (análisis y tests); falta la fase de
+   CD / Distribución:
+    * Compilar APK/AAB en GitHub Actions (usando GitHub Secrets para el keystore
+      en Base64 y contraseñas).
+    * Publicar artefactos con `actions/upload-artifact` y/o crear un GitHub
+      Release automático al hacer push de un tag `v*.*.*` (ej. `softprops/action-gh-release`)
+      o integrar Firebase App Distribution / Google Play Internal Testing.
+
+--------------------------------------------------------------------------------
+3. RECOMENDACIÓN ESTRATÉGICA: LOS 2 OBLIGATORIOS + 3 ADICIONALES ÓPTIMOS
+--------------------------------------------------------------------------------
+Para cumplir el requisito mínimo de la Actividad 13 ("los 2 obligatorios + al
+menos 3 adicionales") con máxima calidad técnica y el menor esfuerzo de cierre,
+se recomienda seleccionar exactamente esta combinación de 5 puntos:
+
+  [OBLIGATORIO] #1  Arquitectura de software
+                    -> YA CUMPLE. Solo documentar diagrama de capas, Riverpod,
+                       Repository Pattern y estructura feature-first.
+
+  [OBLIGATORIO] #9  Liberaciones (Firma, APK firmado y App Bundle .aab)
+                    -> Requiere implementación obligatoria (keystore,
+                       key.properties, build.gradle.kts, build apk/appbundle).
+
+  [ADICIONAL 1] #3  Consumo de APIs, networking y protocolos de red
+                    -> YA CUMPLE AL 100%. Dio, BaseOptions, AuthInterceptor con
+                       refresh concurrente de JWT, ApiException y 12 endpoints
+                       REST con modelos tipados. Listo para capturas y manual.
+
+  [ADICIONAL 2] #5  Código seguro, autenticación y OWASP Mobile Top 10
+                    -> MUY AVANZADO y sinergia directa con #9. Ya tiene JWT +
+                       Refresh, `flutter_secure_storage`, RBAC y validaciones.
+                       Con 4 ajustes rápidos (ocultar demo chips con kDebugMode,
+                       quitar usesCleartextTraffic en main, allowBackup=false,
+                       R8 + --obfuscate) queda impecable al 100%.
+
+  [ADICIONAL 3] #10 Distribuciones (GitHub + CI/CD)  [OPCIÓN A - RECOMENDADA]
+                    -> Ya tiene repo GitHub y `.github/workflows/flutter-ci.yml`.
+                       Agregar un job de build + upload-artifact y publicar un
+                       GitHub Release con el tag `v1.0.0` (que también cubre
+                       parcialmente el punto #8) toma muy poco tiempo y produce
+                       evidencia visual muy sólida.
+
+  (Alternativa si prefieres lucir UI/Código en vez de CI/CD):
+  [ADICIONAL 3] #4  Theming, UI widgets, DI, routes, components, services y repos
+                    -> También muy cerca del 100%; solo requeriría centralizar
+                       rutas (rutas nombradas o `go_router`) y opcionalmente
+                       agregar `darkTheme`.
+
+--------------------------------------------------------------------------------
+4. CHECKLIST ACCIONABLE PREVIO A CAPTURAS DE PANTALLA Y MANUAL EN WORD
+--------------------------------------------------------------------------------
+Realiza estas acciones en orden antes de tomar tus screenshots y redactar el
+documento de la Actividad 13:
+
+FASE A - CIERRE DEL PUNTO OBLIGATORIO #9 (LIBERACIONES)
+[ ] 1. Generar el keystore de producción (`upload-keystore.jks`) con `keytool`
+       (guardar una copia segura fuera del repositorio).
+[ ] 2. Añadir `android/key.properties`, `*.jks` y `*.keystore` a `.gitignore`.
+[ ] 3. Crear `apps/mobile/android/key.properties` con las credenciales del keystore.
+[ ] 4. Actualizar `apps/mobile/android/app/build.gradle.kts` para cargar
+       `key.properties`, definir `signingConfigs.create("release")`, asignarlo a
+       `buildTypes.release` y habilitar `isMinifyEnabled = true` y
+       `isShrinkResources = true`.
+[ ] 5. Ejecutar `flutter build apk --release --obfuscate --split-debug-info=build/debug-info`
+       y `flutter build appbundle --release --obfuscate --split-debug-info=build/debug-info`.
+[ ] 6. Verificar la firma del APK generado (`apksigner verify --print-certs ...`)
+       y comprobar que el archivo exista en
+       `apps/mobile/build/app/outputs/flutter-apk/app-release.apk` y
+       `apps/mobile/build/app/outputs/bundle/release/app-release.aab`.
+
+FASE B - HARDENING DE SEGURIDAD PARA CERRAR PUNTO #5 (OWASP MOBILE TOP 10)
+[ ] 7. En `apps/mobile/lib/features/auth/presentation/login_page.dart`, condicionar
+       la tarjeta de "CUENTAS DE DEMOSTRACIÓN" con `if (kDebugMode)` para que no
+       se incluyan credenciales en compilaciones de release.
+[ ] 8. En `apps/mobile/android/app/src/main/AndroidManifest.xml`, quitar
+       `android:usesCleartextTraffic="true"` (dejarlo solo en `src/debug/` o en
+       un `network_security_config.xml`) y añadir `android:allowBackup="false"`.
+[ ] 9. Re-ejecutar `flutter analyze` y `flutter test` confirmando 0 errores.
+
+FASE C - CIERRE DE DISTRIBUCIÓN / VERSIONES (PUNTOS #10 Y #8)
+[ ] 10. Hacer commit de los cambios (verificando con `git status` que NO se
+        incluyan `key.properties` ni `*.jks`) y ejecutar `git push origin main`.
+[ ] 11. Crear el tag de versión `git tag -a v1.0.0 -m "Release móvil v1.0.0"` y
+        publicarlo con `git push origin v1.0.0`.
+[ ] 12. (Opcional recomendado) Añadir en `.github/workflows/flutter-ci.yml` un
+        paso de build o crear un GitHub Release `v1.0.0` adjuntando el
+        `app-release.apk` firmado.
+
+FASE D - CAPTURAS DE PANTALLA RECOMENDADAS PARA EL MANUAL TÉCNICO (WORD)
+[ ] Cap. 1 (Punto 1*): Árbol de carpetas de `apps/mobile/lib/` + fragmento de
+    `auth_providers.dart` / `report_providers.dart` (Riverpod) + diagrama de capas.
+[ ] Cap. 2 (Punto 3): `api_client.dart` mostrando `BaseOptions` y `AuthInterceptor`
+    (refresh automático ante 401) + `api_exception.dart` + app consumiendo datos.
+[ ] Cap. 3 (Punto 5): `token_storage.dart` (`flutter_secure_storage`),
+    `AndroidManifest.xml` endurecido (`allowBackup="false"`, sin cleartext en
+    release), validaciones de formulario y comando con `--obfuscate`.
+[ ] Cap. 4 (Punto 9*): `build.gradle.kts` con `signingConfigs` de release,
+    salida exitosa de `flutter build appbundle --release` y `flutter build apk --release`,
+    archivos `.apk` y `.aab` en el explorador, y verificación de firma digital.
+[ ] Cap. 5 (Punto 10): Repositorio en GitHub (`EliasColli/Banana_Escolar`),
+    ejecución en verde de GitHub Actions (`Flutter CI`) y Release `v1.0.0`.
+
+================================================================================
+FIN DEL REPORTE DE AUDITORÍA TÉCNICA
+================================================================================

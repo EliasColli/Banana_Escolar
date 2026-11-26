@@ -1,0 +1,53 @@
+# REQUISITOS E INVENTARIOS DEL PROYECTO: BANANA ESCOLAR
+
+## 1. REQUISITOS FUNCIONALES (Alcance Mínimo)
+- Autenticación y autorización por roles: ADMIN, TECNICO, USUARIO.
+- Registro de reportes: folio, categoría, descripción, ubicación, fotografía opcional, prioridad y estado.
+- Gestión de técnicos: Asignación automática/manual, seguimiento y registro de solución por reporte.
+- Consultas: "Mis reportes" (usuario), "Bandeja de técnicos" (técnico) e "Historial general" (administrador).
+- Filtros y Paginación: Búsqueda por categoría, prioridad, estado y rango de fechas, ejecutada en servidor.
+- Proceso ETL: Importación reproducible desde CSV con reporte de ejecución (válidos/descartados).
+- Dashboard: Reportes semanales, tiempo promedio de resolución por categoría y ubicaciones críticas.
+- Benchmarking: Evaluación de escalabilidad con 10,000 y 1,000,000 de registros en MySQL.
+- Multiplataforma: Aplicación Web (React) y Móvil (Flutter) consumiendo la misma API REST.
+
+## 2. REQUISITOS TÉCNICOS (Stack Tecnológico)
+- Monorepo: Git + pnpm workspaces + Turborepo.
+- Frontend Web: React + Vite + TypeScript (Tailwind CSS, TanStack Query).
+- Mobile: Flutter + Dart (Riverpod, Dio).
+- Backend: Node.js + NestJS + TypeScript.
+- Base de Datos: MySQL 8.0+ (InnoDB) + Prisma ORM.
+- Almacenamiento: Carpeta local (dev) / S3-compatible (prod) para imágenes.
+- Documentación: OpenAPI / Swagger.
+
+## 3. INVENTARIO DE ENTIDADES
+| Entidad | Campos Clave | Actualización | Volumen Inicial |
+| :--- | :--- | :--- | :--- |
+| Usuarios | nombre, correo, rol, activo | Baja | 210 |
+| Categorías | nombre | Muy baja | 7 |
+| Reportes | folio, descripción, ubicación, prioridad, estado | Alta | 10,000 |
+| Soluciones | descripción, observaciones, resuelto_en | Media | 8,099 |
+| Adjuntos | storage_key, mime, tamaño | Baja | 0 (seed) |
+| Refresh tokens | hash, expiración, revocación | Media | Variable |
+| Folio counters | año, último valor | Alta | 1 por año |
+| ETL runs | checksum, conteos, JSON | Por ejecución | 1+ |
+
+## 4. INVENTARIO DE DATOS (Proceso ETL)
+- Usuarios totales: 210 (200 solicitantes, 8 técnicos, 2 admins).
+- Reportes crudos: 10,450.
+- Descartados: 450 (250 duplicados, 120 faltantes obligatorios, 80 inválidos).
+- Reportes válidos: 10,000.
+- Soluciones: 8,099.
+- Semilla de generación: 2026 (para reproducibilidad).
+
+## 5. REQUISITOS DEL DASHBOARD (Métricas Mínimas)
+- M1: Reportes creados por semana (últimas 12 semanas) - Gráfica de líneas.
+- M2: Tiempo promedio de resolución por categoría - Gráfica de barras horizontales.
+- M3: Ubicaciones con mayor incidencia - Gráfica de barras verticales.
+- Resumen General: Total recibidos, pendientes, en proceso y completados.
+
+## 6. REQUISITOS DE BENCHMARKING
+- Consultas de historial con filtros y paginación.
+- Búsqueda de texto (LIKE vs FULLTEXT).
+- Pruebas con volúmenes de 10k y 1M de registros.
+- Registro de tiempos (promedio, p95), planes de ejecución (EXPLAIN ANALYZE) y uso de índices.
